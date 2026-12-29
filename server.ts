@@ -570,11 +570,15 @@ app.use("/api", (_req: Request, res: Response) => {
 });
 
 async function startServer() {
-  const distPath = fs.existsSync(path.join(__dirname, "dist", "index.html"))
+  const distPath = fs.existsSync(path.join(__dirname, "index.html"))
+    ? __dirname
+    : fs.existsSync(path.join(__dirname, "dist", "index.html"))
     ? path.join(__dirname, "dist")
     : path.join(process.cwd(), "dist");
   const publicPath = fs.existsSync(path.join(__dirname, "public"))
     ? path.join(__dirname, "public")
+    : fs.existsSync(path.join(__dirname, "..", "public"))
+    ? path.join(__dirname, "..", "public")
     : path.join(process.cwd(), "public");
 
   if (process.env.NODE_ENV !== "production") {

@@ -187,7 +187,7 @@ export default function App() {
         sourceUrl: rawUrl,
         error:
           response.status === 404
-            ? 'Extraction API not found (404). Republish the app so the backend server updates.'
+            ? 'Extraction API not found (404). Make sure the backend server or /api functions are deployed.'
             : `Unexpected server response (HTTP ${response.status}).`,
       }));
 
