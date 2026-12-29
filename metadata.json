@@ -1,0 +1,6 @@
+{
+  "name": "InstaGlide",
+  "description": "Minimalist Instagram media downloader for Reels, posts, and carousels with fast concurrent batch extraction and ZIP export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
