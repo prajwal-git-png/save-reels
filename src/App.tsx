@@ -185,7 +185,10 @@ export default function App() {
         media: [],
         title: '',
         sourceUrl: rawUrl,
-        error: 'Unexpected server response.',
+        error:
+          response.status === 404
+            ? 'Extraction API not found (404). Republish the app so the backend server updates.'
+            : `Unexpected server response (HTTP ${response.status}).`,
       }));
 
       if (!response.ok || !Array.isArray(data.media) || data.media.length === 0) {

@@ -1,10 +1,13 @@
 import express from "express";
 import type { Request, Response } from "express";
+import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
 import cors from "cors";
 import axios from "axios";
 import { snapsave } from "snapsave-media-downloader";
-import { createServer as createViteServer } from "vite";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -109,6 +112,16 @@ function normalizeInstagramUrl(raw: string): {
   } else if (lowerFirst === "stories") {
     contentType = "story";
     shortcode = segments[2] || segments[1];
+  } else if (lowerFirst === "share" && segments.length >= 2) {
+    const shareKind = segments[1].toLowerCase();
+    contentType = shareKind === "p" ? "post" : "reel";
+    shortcode = segments[2] || segments[1];
+    return {
+      raw: candidate,
+      cleanUrl: `https://www.instagram.com/${segments.join("/")}/`,
+      shortcode,
+      contentType,
+    } as any;
   } else if (segments.length >= 3 && ["reel", "reels", "p", "tv"].includes(segments[1].toLowerCase())) {
     const kind = segments[1].toLowerCase();
     contentType = kind === "p" ? "post" : kind === "tv" ? "tv" : "reel";
@@ -240,22 +253,33 @@ function formatDefaultTitle(contentType?: "reel" | "post" | "tv" | "story", shor
 }
 
 async function runSnapsaveWithRetry(cleanUrl: string): Promise<any> {
+  const candidates = [cleanUrl];
+  if (cleanUrl.includes("/reel/")) {
+    candidates.push(cleanUrl.replace("/reel/", "/reels/"));
+  }
   let lastError: unknown;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let i = 0; i < candidates.length; i++) {
     try {
-      return await withTimeout(
-        snapsave(cleanUrl),
+      const result = await withTimeout(
+        snapsave(candidates[i]),
         EXTRACT_TIMEOUT_MS,
         "Extraction request timed out"
       );
+      if (result?.success && Array.isArray(result?.data?.media) && result.data.media.length > 0) {
+        return result;
+      }
+      lastError = new Error("Empty media response");
     } catch (err) {
       lastError = err;
-      if (attempt === 0) {
-        await new Promise((r) => setTimeout(r, 450));
-      }
+    }
+    if (i < candidates.length - 1) {
+      await new Promise((r) => setTimeout(r, 350));
     }
   }
-  throw lastError;
+  if (lastError) {
+    return { success: false, data: { media: [] } };
+  }
+  return { success: false, data: { media: [] } };
 }
 
 async function extractMediaCore(rawUrl: string): Promise<{
@@ -288,7 +312,7 @@ async function extractMediaCore(rawUrl: string): Promise<{
       const err = new Error(
         "No downloadable media found. The post may be private, deleted, or temporarily restricted."
       );
-      (err as any).statusCode = 404;
+      (err as any).statusCode = 422;
       throw err;
     }
 
@@ -435,6 +459,7 @@ app.get("/api/proxy", async (req: Request, res: Response) => {
   const rawUrl = req.query.url;
   const filename = sanitizeFilename(req.query.filename, "instaglide_media.mp4");
   const isDownload = req.query.download === "true";
+  const hintType = req.query.type === "video" || req.query.type === "image" ? req.query.type : undefined;
 
   if (typeof rawUrl !== "string" || !rawUrl.trim()) {
     return res.status(400).send("URL is required");
@@ -482,7 +507,6 @@ app.get("/api/proxy", async (req: Request, res: Response) => {
     });
 
     const passthroughHeaders = [
-      "content-type",
       "content-length",
       "content-range",
       "accept-ranges",
@@ -492,6 +516,22 @@ app.get("/api/proxy", async (req: Request, res: Response) => {
       if (val !== undefined) {
         res.setHeader(h, String(val));
       }
+    }
+
+    let contentType =
+      typeof response.headers["content-type"] === "string"
+        ? response.headers["content-type"]
+        : "";
+    if (!isDownload && (!contentType || contentType.includes("octet-stream"))) {
+      contentType =
+        hintType === "image"
+          ? "image/jpeg"
+          : hintType === "video" || parsedTarget.pathname.includes("/v2")
+          ? "video/mp4"
+          : contentType || "application/octet-stream";
+    }
+    if (contentType) {
+      res.setHeader("Content-Type", contentType);
     }
 
     res.status(response.status);
@@ -525,15 +565,30 @@ app.get("/api/proxy", async (req: Request, res: Response) => {
   }
 });
 
+app.use("/api", (_req: Request, res: Response) => {
+  res.status(404).json({ error: "API route not found" });
+});
+
 async function startServer() {
+  const distPath = fs.existsSync(path.join(__dirname, "dist", "index.html"))
+    ? path.join(__dirname, "dist")
+    : path.join(process.cwd(), "dist");
+  const publicPath = fs.existsSync(path.join(__dirname, "public"))
+    ? path.join(__dirname, "public")
+    : path.join(process.cwd(), "public");
+
   if (process.env.NODE_ENV !== "production") {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
     });
     app.use(vite.middlewares);
+    app.use(express.static(publicPath));
   } else {
-    const distPath = path.join(process.cwd(), "dist");
+    if (fs.existsSync(publicPath)) {
+      app.use(express.static(publicPath));
+    }
     app.use(express.static(distPath));
     app.get("*", (_req: Request, res: Response) => {
       res.sendFile(path.join(distPath, "index.html"));

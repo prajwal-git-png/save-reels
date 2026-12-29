@@ -22,12 +22,19 @@ export function Header({
   return (
     <header className="sticky top-0 z-40 border-b border-neutral-200/80 bg-[#FAFAFA]/90 backdrop-blur-md dark:border-neutral-800/80 dark:bg-[#0A0A0A]/90">
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:h-16 sm:gap-8 sm:px-6">
-        {/* Zone 1: Brand wordmark */}
+        {/* Zone 1: Brand mark & wordmark */}
         <button
           type="button"
           onClick={() => onSelectTab('extract')}
-          className="shrink-0 whitespace-nowrap text-base font-semibold tracking-tight text-neutral-950 transition-opacity hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:text-neutral-50 dark:focus-visible:ring-neutral-100 sm:text-lg"
+          className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-semibold tracking-tight text-neutral-950 transition-opacity hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:text-neutral-50 dark:focus-visible:ring-neutral-100 sm:text-lg"
         >
+          <img
+            src="/favicon-32x32.png"
+            alt=""
+            width={22}
+            height={22}
+            className="h-[22px] w-[22px] rounded-[5px] object-contain dark:ring-1 dark:ring-neutral-700/70"
+          />
           InstaGlide
         </button>
 

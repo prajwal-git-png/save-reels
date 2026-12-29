@@ -38,7 +38,7 @@ function MediaThumbnail({
   className?: string;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
-  const src = item.thumbnail ? getPreviewSrc(item.thumbnail) : '';
+  const src = item.thumbnail ? getPreviewSrc(item.thumbnail, 'image') : '';
 
   if (!src || imgFailed) {
     return (

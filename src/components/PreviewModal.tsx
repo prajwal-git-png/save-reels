@@ -40,7 +40,7 @@ export function PreviewModal({
 
   if (!item) return null;
 
-  const streamUrl = getPreviewSrc(item.downloadUrl);
+  const streamUrl = getPreviewSrc(item.downloadUrl, item.type);
 
   return (
     <div
@@ -92,7 +92,7 @@ export function PreviewModal({
             <video
               key={streamUrl}
               src={streamUrl}
-              poster={item.thumbnail ? getPreviewSrc(item.thumbnail) : undefined}
+              poster={item.thumbnail ? getPreviewSrc(item.thumbnail, 'image') : undefined}
               controls
               autoPlay
               playsInline

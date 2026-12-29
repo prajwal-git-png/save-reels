@@ -57,6 +57,16 @@ export function parseInstagramUrl(raw: string): ParsedInstagramUrl | null {
   } else if (first === 'stories') {
     contentType = 'story';
     shortcode = segments[2] || segments[1];
+  } else if (first === 'share' && segments.length >= 2) {
+    const shareKind = segments[1].toLowerCase();
+    contentType = shareKind === 'p' ? 'post' : 'reel';
+    shortcode = segments[2] || segments[1];
+    return {
+      raw,
+      cleanUrl: `https://www.instagram.com/${segments.join('/')}/`,
+      shortcode,
+      contentType,
+    };
   } else if (segments.length >= 3 && ['reel', 'reels', 'p', 'tv'].includes(segments[1].toLowerCase())) {
     const kind = segments[1].toLowerCase();
     contentType = kind === 'p' ? 'post' : kind === 'tv' ? 'tv' : 'reel';
@@ -122,19 +132,25 @@ export function parseBatchInput(text: string): BatchParseSummary {
   return { valid, duplicateCount, invalidLines };
 }
 
-export function getProxyMediaUrl(url: string, filename?: string, download = false): string {
+export function getProxyMediaUrl(
+  url: string,
+  filename?: string,
+  download = false,
+  mediaType?: 'video' | 'image'
+): string {
   const params = new URLSearchParams({ url });
   if (filename) params.set('filename', filename);
   if (download) params.set('download', 'true');
+  if (mediaType) params.set('type', mediaType);
   return `/api/proxy?${params.toString()}`;
 }
 
-export function getPreviewSrc(url: string): string {
+export function getPreviewSrc(url: string, mediaType?: 'video' | 'image'): string {
   if (!url) return '';
-  if (url.includes('rapidcdn.app') || url.includes('snapcdn')) {
+  if (mediaType === 'image' && (url.includes('rapidcdn.app') || url.includes('snapcdn'))) {
     return url;
   }
-  return getProxyMediaUrl(url);
+  return getProxyMediaUrl(url, undefined, false, mediaType);
 }
 
 export function buildFilename(item: MediaItem): string {
